@@ -5,6 +5,7 @@ import { DAYS, DAY_NAMES_HE_SHORT, DayOfWeek } from "@/lib/days";
 import {
   ALL_SHIFT_TYPES,
   SHIFT_DEFS,
+  ShiftDefsMap,
   ShiftType,
   isShiftAllowedOnDay,
 } from "@/lib/shifts";
@@ -29,11 +30,14 @@ export function AvailabilityGrid({
   employeeId,
   rows,
   readOnly = false,
+  shiftDefs = SHIFT_DEFS,
 }: {
   weekId: string;
   employeeId: string;
   rows: ParsedRow[];
   readOnly?: boolean;
+  // Per-restaurant resolved defs (loadShiftDefs) so titles reflect configured hours.
+  shiftDefs?: ShiftDefsMap;
 }) {
   const [isPending, startTransition] = useTransition();
   const map = new Map<string, ParsedRow>();
@@ -80,7 +84,7 @@ export function AvailabilityGrid({
         </thead>
         <tbody>
           {ALL_SHIFT_TYPES.map((st) => {
-            const def = SHIFT_DEFS[st];
+            const def = shiftDefs[st];
             return (
               <tr key={st}>
                 <td className="whitespace-nowrap p-1 text-start text-brown-600">

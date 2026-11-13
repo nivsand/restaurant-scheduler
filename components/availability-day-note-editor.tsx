@@ -2,7 +2,7 @@
 
 import { useTransition, useState, useEffect } from "react";
 import { DAY_NAMES_HE, DAYS } from "@/lib/days";
-import { SHIFT_DEFS, ShiftType } from "@/lib/shifts";
+import { SHIFT_DEFS, ShiftDefsMap, ShiftType } from "@/lib/shifts";
 import { setAvailabilityNoteAction } from "@/app/(app)/availability/actions";
 
 export interface ShiftNoteEntry {
@@ -19,10 +19,12 @@ export function AvailabilityShiftNoteEditor({
   weekId,
   employeeId,
   shiftNotes,
+  shiftDefs = SHIFT_DEFS,
 }: {
   weekId: string;
   employeeId: string;
   shiftNotes: ShiftNoteEntry[];
+  shiftDefs?: ShiftDefsMap;
 }) {
   const initMap = () =>
     Object.fromEntries(
@@ -74,7 +76,7 @@ export function AvailabilityShiftNoteEditor({
             {DAY_NAMES_HE[day as keyof typeof DAY_NAMES_HE]}
           </p>
           {byDay.get(day)!.map(({ shiftType }) => {
-            const def = SHIFT_DEFS[shiftType as ShiftType];
+            const def = shiftDefs[shiftType as ShiftType];
             const key = `${day}:${shiftType}`;
             return (
               <label key={shiftType} className="flex items-center gap-2">

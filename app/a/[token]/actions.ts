@@ -7,19 +7,22 @@ import { getOrCreateWeek, parseWeekStartParam } from "@/lib/week";
 import {
   isShiftAllowedOnDay,
   SHIFT_DEFS,
+  ShiftDefsMap,
   ShiftType,
   WEEK_NOTE_SHIFT_TYPE,
 } from "@/lib/shifts";
+import { loadShiftDefs } from "@/lib/shift-hours";
 import { DAY_NAMES_HE, DAYS, DayOfWeek } from "@/lib/days";
 
 // Renders form-submitted cells as readable Hebrew grouped by day.
 // Per-shift notes are inlined after the shift label when present.
 function formatFormContent(
   cells: Array<{ day: number; shiftType: string; note?: string }>,
+  shiftDefs: ShiftDefsMap,
 ): string {
   const byDay = new Map<number, string[]>();
   for (const c of cells) {
-    const def = SHIFT_DEFS[c.shiftType as ShiftType];
+    const def = shiftDefs[c.shiftType as ShiftType];
     if (!def) continue;
     const label = c.note?.trim()
       ? `${def.labelHe} (${c.note.trim()})`
@@ -105,7 +108,7 @@ export async function submitAvailabilityForm(payloadJson: string): Promise<{
     data: {
       weekId: week.id,
       employeeId: employee.id,
-      content: formatFormContent(cells),
+      content: formatFormContent(cells, await loadShiftDefs(employee.restaurantId)),
       source: "form",
       parsedAt: new Date(),
     },

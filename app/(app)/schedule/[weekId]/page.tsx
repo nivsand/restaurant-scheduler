@@ -14,7 +14,7 @@ import {
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { SHIFT_DEFS, ShiftType, isShiftAllowedOnDay, WEEK_NOTE_SHIFT_TYPE } from "@/lib/shifts";
+import { ShiftType, isShiftAllowedOnDay, WEEK_NOTE_SHIFT_TYPE } from "@/lib/shifts";
 import { loadShiftDefs } from "@/lib/shift-hours";
 import { DAYS, DAY_NAMES_HE, DayOfWeek } from "@/lib/days";
 import { cn } from "@/lib/utils";
@@ -286,7 +286,7 @@ export default async function ScheduleEditorPage({
           <CardBody>
             <ul className="grid grid-cols-1 gap-1 text-xs sm:grid-cols-2">
               {emptyList.map((e, i) => {
-                const def = SHIFT_DEFS[e.shiftType as ShiftType];
+                const def = shiftDefs[e.shiftType as ShiftType];
                 return (
                   <li
                     key={i}

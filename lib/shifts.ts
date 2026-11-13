@@ -23,10 +23,22 @@ export const SHIFT_TYPES = {
 
 export type ShiftType = (typeof SHIFT_TYPES)[keyof typeof SHIFT_TYPES];
 
+// How a shift's configured hours appear in its Hebrew display title.
+// "none"  → title is the base name only (e.g. "פלור בוקר")
+// "start" → base name + start time (e.g. "סגירה פלור 19:00")
+// "range" → base name + start-end (e.g. "פלור 17:00-23:00")
+export type ShiftLabelTime = "none" | "start" | "range";
+
 export interface ShiftDef {
   id: ShiftType;
   label: string;
+  // Display title. DERIVED from labelBaseHe + labelTime + start/end — never
+  // edit directly. Recomputed by mergeShiftHours() so titles always track
+  // the restaurant's configured hours.
   labelHe: string;
+  // Descriptive part of the title, without any time (e.g. "סגירה פלור").
+  labelBaseHe: string;
+  labelTime: ShiftLabelTime;
   // "shift_manager" is an additional capability, not a Floor/Kitchen role —
   // eligibility for it is gated by Employee.shiftManager, not Employee.role.
   role: "kitchen" | "floor" | "shift_manager";
@@ -36,11 +48,34 @@ export interface ShiftDef {
   isClosing: boolean;
 }
 
-export const SHIFT_DEFS: Record<ShiftType, ShiftDef> = {
+type ShiftDefInput = Omit<ShiftDef, "labelHe">;
+
+// Builds the Hebrew display title from the descriptive base name and the
+// shift's hours. Structural (labelTime), not regex-on-the-name, so custom
+// names containing digits are never mangled.
+export function formatShiftLabelHe(
+  def: Pick<ShiftDef, "labelBaseHe" | "labelTime" | "start" | "end">,
+): string {
+  switch (def.labelTime) {
+    case "start":
+      return `${def.labelBaseHe} ${def.start}`;
+    case "range":
+      return `${def.labelBaseHe} ${def.start}-${def.end}`;
+    default:
+      return def.labelBaseHe;
+  }
+}
+
+function withLabel(d: ShiftDefInput): ShiftDef {
+  return { ...d, labelHe: formatShiftLabelHe(d) };
+}
+
+const SHIFT_DEF_INPUTS: Record<ShiftType, ShiftDefInput> = {
   MORNING_KITCHEN: {
     id: "MORNING_KITCHEN",
     label: "Kitchen morning",
-    labelHe: "מטבח בוקר",
+    labelBaseHe: "מטבח בוקר",
+    labelTime: "none",
     role: "kitchen",
     start: "09:30",
     end: "16:00",
@@ -50,7 +85,8 @@ export const SHIFT_DEFS: Record<ShiftType, ShiftDef> = {
   MORNING_FLOOR: {
     id: "MORNING_FLOOR",
     label: "Floor morning",
-    labelHe: "פלור בוקר",
+    labelBaseHe: "פלור בוקר",
+    labelTime: "none",
     role: "floor",
     start: "09:30",
     end: "17:30",
@@ -60,7 +96,8 @@ export const SHIFT_DEFS: Record<ShiftType, ShiftDef> = {
   EVENING_KITCHEN: {
     id: "EVENING_KITCHEN",
     label: "Kitchen evening",
-    labelHe: "מטבח ערב",
+    labelBaseHe: "מטבח ערב",
+    labelTime: "none",
     role: "kitchen",
     start: "16:00",
     end: "01:00",
@@ -70,7 +107,8 @@ export const SHIFT_DEFS: Record<ShiftType, ShiftDef> = {
   EVENING_FLOOR_17: {
     id: "EVENING_FLOOR_17",
     label: "Floor evening 17",
-    labelHe: "פלור 17:00-23:00",
+    labelBaseHe: "פלור",
+    labelTime: "range",
     role: "floor",
     start: "17:00",
     end: "23:00",
@@ -80,7 +118,8 @@ export const SHIFT_DEFS: Record<ShiftType, ShiftDef> = {
   CLOSING_A_19: {
     id: "CLOSING_A_19",
     label: "Closing A (19:00)",
-    labelHe: "סגירה פלור 19:00",
+    labelBaseHe: "סגירה פלור",
+    labelTime: "start",
     role: "floor",
     start: "19:00",
     end: "01:00",
@@ -90,7 +129,8 @@ export const SHIFT_DEFS: Record<ShiftType, ShiftDef> = {
   CLOSING_B_20: {
     id: "CLOSING_B_20",
     label: "Closing B (20:00)",
-    labelHe: "סגירה פלור 20:00",
+    labelBaseHe: "סגירה פלור",
+    labelTime: "start",
     role: "floor",
     start: "20:00",
     end: "01:00",
@@ -100,7 +140,8 @@ export const SHIFT_DEFS: Record<ShiftType, ShiftDef> = {
   SHIFT_MANAGER: {
     id: "SHIFT_MANAGER",
     label: "Shift Manager",
-    labelHe: "מנהל/ת משמרת",
+    labelBaseHe: "מנהל/ת משמרת",
+    labelTime: "none",
     role: "shift_manager",
     start: "16:00",
     end: "23:30",
@@ -108,6 +149,12 @@ export const SHIFT_DEFS: Record<ShiftType, ShiftDef> = {
     isClosing: false,
   },
 };
+
+// Static defaults (labels reflect DEFAULT hours). For anything user-facing
+// prefer the per-restaurant map from loadShiftDefs().
+export const SHIFT_DEFS = Object.fromEntries(
+  Object.entries(SHIFT_DEF_INPUTS).map(([k, d]) => [k, withLabel(d)]),
+) as Record<ShiftType, ShiftDef>;
 
 export const ALL_SHIFT_TYPES = Object.keys(SHIFT_DEFS) as ShiftType[];
 
@@ -126,7 +173,7 @@ export function mergeShiftHours(
   for (const st of ALL_SHIFT_TYPES) {
     const o = overrides.get(st);
     out[st] = o
-      ? { ...SHIFT_DEFS[st], start: o.start, end: o.end, endsNextDay: o.endsNextDay }
+      ? withLabel({ ...SHIFT_DEF_INPUTS[st], start: o.start, end: o.end, endsNextDay: o.endsNextDay })
       : SHIFT_DEFS[st];
   }
   return out;

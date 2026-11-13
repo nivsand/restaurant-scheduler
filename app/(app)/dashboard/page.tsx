@@ -11,7 +11,7 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { sundayOf } from "@/lib/week";
-import { SHIFT_DEFS, ShiftType, ALL_SHIFT_TYPES } from "@/lib/shifts";
+import { ShiftType, ALL_SHIFT_TYPES } from "@/lib/shifts";
 import { loadShiftDefs } from "@/lib/shift-hours";
 import { DAY_NAMES_HE, DayOfWeek } from "@/lib/days";
 import { roleBadge } from "@/lib/role-labels";
@@ -286,7 +286,7 @@ export default async function DashboardPage() {
                       </span>
                       <div className="mt-1 space-y-0.5">
                         {todayEmpty.map((e, i) => {
-                          const def = SHIFT_DEFS[e.shiftType as ShiftType];
+                          const def = shiftDefs[e.shiftType as ShiftType];
                           return (
                             <div key={i} className="text-xs text-rose-600">
                               {def?.labelHe ?? e.shiftType} · #{e.slotIndex + 1}

@@ -17,6 +17,7 @@ import {
   type ShiftNoteEntry,
 } from "@/components/availability-day-note-editor";
 import { SHIFT_DEFS, ShiftType, WEEK_NOTE_SHIFT_TYPE } from "@/lib/shifts";
+import { loadShiftDefs } from "@/lib/shift-hours";
 import {
   deleteSubmissionAction,
   confirmAvailabilityAction,
@@ -38,7 +39,7 @@ export default async function ReviewPage({
   });
   if (!week) notFound();
 
-  const [employees, allParsed, submissions, templates] = await Promise.all([
+  const [employees, allParsed, submissions, templates, shiftDefs] = await Promise.all([
     prisma.employee.findMany({
       where: { restaurantId, archived: false },
       orderBy: { name: "asc" },
@@ -49,6 +50,7 @@ export default async function ReviewPage({
       orderBy: { submittedAt: "desc" },
     }),
     prisma.shiftTemplate.findMany({ where: { restaurantId } }),
+    loadShiftDefs(restaurantId),
   ]);
 
   // General weekly notes (sentinel rows) — keyed by employee, surfaced
@@ -186,6 +188,7 @@ export default async function ReviewPage({
             <AvailabilitySummaryGrid
               rows={summaryRows}
               headcounts={headcountMap}
+              shiftDefs={shiftDefs}
             />
           </CardBody>
         </Card>
@@ -354,6 +357,7 @@ export default async function ReviewPage({
                       weekId={weekId}
                       employeeId={emp.id}
                       rows={rows}
+                      shiftDefs={shiftDefs}
                     />
                     {latest && (
                       <div className="lg:min-w-[200px]">
@@ -375,6 +379,7 @@ export default async function ReviewPage({
                     weekId={weekId}
                     employeeId={emp.id}
                     shiftNotes={shiftNotes}
+                    shiftDefs={shiftDefs}
                   />
                 </CardBody>
               </Card>
