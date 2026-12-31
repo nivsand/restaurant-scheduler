@@ -8,6 +8,7 @@ import { loadShiftDefs } from "@/lib/shift-hours";
 import { cn } from "@/lib/utils";
 import { PrintControls } from "@/components/print-controls";
 import { ScheduleGrid } from "@/components/schedule-grid";
+import { ScheduleImageCapture } from "@/components/schedule-image-capture";
 
 export const metadata = {
   title: "סידור להדפסה",
@@ -41,15 +42,45 @@ const PDF_PAGE_ISOLATION_CSS = `
   }
 `;
 
+// Image export: a square that the grid fills edge to edge with large text, so it
+// can be used as a WhatsApp group picture without cropping any day off.
+const IMAGE_LAYOUT_CSS = `
+  #schedule-area {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    width: 1000px;
+    min-height: 1000px;
+    padding: 16px;
+  }
+  #schedule-area h1 { font-size: 36px; line-height: 1.1; }
+  #schedule-area h1 + p { font-size: 20px; }
+  #schedule-grid { display: flex; flex: 1; border-radius: 0; overflow: visible; }
+  #schedule-grid table { table-layout: fixed; }
+  #schedule-grid th { min-width: 0; font-size: 21px; padding: 8px 2px; }
+  #schedule-grid th:first-child { width: 152px; }
+  #schedule-grid td { font-size: 19px; line-height: 1.2; padding: 4px 3px; white-space: normal; }
+  #schedule-grid td:first-child { font-size: 17px; }
+  #schedule-grid td * { font-size: inherit; line-height: inherit; min-height: 0; }
+  #schedule-grid td .truncate { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+  #schedule-grid td button { padding: 0; }
+  #schedule-grid td button .font-semibold { font-weight: 700; }
+  #schedule-grid td .divide-y > div { flex-direction: column; gap: 0; }
+  #schedule-grid td .num,
+  #schedule-grid td button .font-normal { font-size: 14px; }
+`;
+
 export default async function PrintSchedulePage({
   params,
   searchParams,
 }: {
   params: Promise<{ weekId: string }>;
-  searchParams?: Promise<{ pdf?: string }>;
+  searchParams?: Promise<{ pdf?: string; capture?: string }>;
 }) {
   const { weekId } = await params;
-  const isPdfMode = (await searchParams)?.pdf === "1";
+  const query = await searchParams;
+  const isPdfMode = query?.pdf === "1";
+  const captureId = query?.capture;
   const session = await auth();
   if (!session?.user?.restaurantId) redirect("/login");
   const restaurantId = session.user.restaurantId;
@@ -168,6 +199,16 @@ export default async function PrintSchedulePage({
       {isPdfMode && (
         <style dangerouslySetInnerHTML={{ __html: PDF_PAGE_ISOLATION_CSS }} />
       )}
+      {captureId && (
+        <>
+          <style dangerouslySetInnerHTML={{ __html: IMAGE_LAYOUT_CSS }} />
+          <ScheduleImageCapture
+            captureId={captureId}
+            targetId="schedule-area"
+            padding={0}
+          />
+        </>
+      )}
       {/* Toolbar — hidden during print, hidden in captured PNG */}
       <div className="border-b border-cream-200 bg-cream-50 px-4 py-3 print:hidden" data-no-export>
         <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-2">
@@ -182,7 +223,7 @@ export default async function PrintSchedulePage({
       </div>
 
       <div className="mx-auto max-w-[1400px] p-6 print:p-3" dir="rtl">
-        {/* Schedule area — PDF and PNG export this same visual grid. */}
+        {/* Schedule area — PDF and image exports use this same grid. */}
         <div id="schedule-area" className="bg-white">
           <div className="mb-3 flex items-end justify-between border-b-4 border-brown-400 pb-2">
             <div>

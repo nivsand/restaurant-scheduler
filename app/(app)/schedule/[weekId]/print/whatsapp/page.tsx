@@ -10,15 +10,19 @@ import { themeForShift, NOTE_THEME, NOTE_LABELS_HE } from "@/lib/grid-theme";
 import { NOTE_KINDS } from "@/components/schedule-grid";
 import { cn } from "@/lib/utils";
 import { WaProfilePrintControls } from "@/components/wa-profile-print-controls";
+import { ScheduleImageCapture } from "@/components/schedule-image-capture";
 
 export const metadata = { title: "ייצוא פרופיל WhatsApp" };
 
 export default async function WhatsappProfilePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ weekId: string }>;
+  searchParams?: Promise<{ capture?: string }>;
 }) {
   const { weekId } = await params;
+  const captureId = (await searchParams)?.capture;
   const session = await auth();
   if (!session?.user?.restaurantId) redirect("/login");
   const restaurantId = session.user.restaurantId;
@@ -74,6 +78,14 @@ export default async function WhatsappProfilePage({
 
   return (
     <main className="min-h-screen bg-white" dir="rtl">
+      {/* 14% margin so WhatsApp's circle crop stays in white space */}
+      {captureId && (
+        <ScheduleImageCapture
+          captureId={captureId}
+          targetId="wa-schedule"
+          padding={0.14}
+        />
+      )}
       {/* Toolbar — hidden in export */}
       <div
         className="flex items-center justify-between border-b border-cream-200 bg-cream-50 px-4 py-3 print:hidden"

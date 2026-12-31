@@ -3,55 +3,22 @@
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { exportScheduleExcelAction } from "@/app/(app)/schedule/export-actions";
+import { ScheduleImageReady, useScheduleImage } from "@/components/use-schedule-image";
+import type { ScheduleImageKind } from "@/lib/schedule-image";
 
 export function ExportWeekButtons({ weekId }: { weekId: string }) {
   const [downloading, setDownloading] = useState<"pdf" | "xlsx" | null>(null);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const { exporting, ready, exportImage } = useScheduleImage(weekId);
 
-  function openPrint(auto: "png") {
+  async function downloadImage(kind: ScheduleImageKind) {
     setError(null);
-    window.open(`/schedule/${weekId}/print?auto=${auto}`, "_blank", "noopener");
-  }
-
-  function openWaProfile() {
-    window.open(`/schedule/${weekId}/print/whatsapp?auto=wa-profile`, "_blank", "noopener");
-  }
-
-  async function downloadFallbackImage() {
-    console.log("[schedule-pdf-export] client fallback=html-to-image-png start", {
-      weekId,
-    });
-    const node = document.getElementById("schedule-area");
-    if (!node) {
-      const fallbackUrl = `/schedule/${weekId}/print?auto=png&fallback=pdf`;
-      console.log("[schedule-pdf-export] client fallback=print-page-png", {
-        fallbackUrl,
-        weekId,
-      });
-      window.location.assign(fallbackUrl);
-      return;
+    try {
+      await exportImage(kind);
+    } catch (err) {
+      setError((err as Error).message);
     }
-
-    const { toPng } = await import("html-to-image");
-    const dataUrl = await toPng(node, {
-      pixelRatio: 2,
-      backgroundColor: "#ffffff",
-      width: node.scrollWidth,
-      height: node.scrollHeight,
-      cacheBust: true,
-      filter: (el) => {
-        if (!(el instanceof HTMLElement)) return true;
-        return el.dataset.noExport !== "true";
-      },
-    });
-    const a = document.createElement("a");
-    a.download = `schedule-${weekId}.png`;
-    a.href = dataUrl;
-    a.click();
-    console.log("[schedule-pdf-export] client fallback=html-to-image-png done", {
-      weekId,
-    });
   }
 
   async function downloadPdf() {
@@ -84,19 +51,9 @@ export function ExportWeekButtons({ weekId }: { weekId: string }) {
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      console.warn(
-        "[schedule-pdf-export] client fallback=html-to-image-png",
-        err,
-      );
-      try {
-        await downloadFallbackImage();
-      } catch (fallbackErr) {
-        console.warn(
-          "[schedule-pdf-export] client fallback=html-to-image-png failed",
-          fallbackErr,
-        );
-        setError((fallbackErr as Error).message);
-      }
+      console.warn("[schedule-pdf-export] client fallback=image", err);
+      // Server PDF unavailable: give the user the image instead.
+      await downloadImage("regular");
     } finally {
       setDownloading(null);
     }
@@ -137,16 +94,22 @@ export function ExportWeekButtons({ weekId }: { weekId: string }) {
       >
         {downloading === "pdf" ? "..." : "🖨 PDF"}
       </Button>
-      <Button variant="secondary" size="sm" onClick={() => openPrint("png")}>
-        🖼 תמונה
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={() => downloadImage("regular")}
+        disabled={exporting !== null}
+      >
+        {exporting === "regular" ? "..." : "🖼 תמונה"}
       </Button>
       <Button
         variant="secondary"
         size="sm"
-        onClick={openWaProfile}
-        title="עמוד ייצוא מיוחד עם פונט גדול לפרופיל קבוצת WhatsApp"
+        onClick={() => downloadImage("whatsapp")}
+        disabled={exporting !== null}
+        title="תמונה עם שוליים לבנים, מותאמת לחיתוך העגול של WhatsApp"
       >
-        📸 פרופיל
+        {exporting === "whatsapp" ? "..." : "📸 פרופיל"}
       </Button>
       <Button
         variant="secondary"
@@ -156,6 +119,11 @@ export function ExportWeekButtons({ weekId }: { weekId: string }) {
       >
         {downloading === "xlsx" ? "..." : "📊 Excel"}
       </Button>
+      {ready && (
+        <div className="basis-full">
+          <ScheduleImageReady image={ready} />
+        </div>
+      )}
       {error && (
         <div className="basis-full text-xs text-rose-600">{error}</div>
       )}

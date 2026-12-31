@@ -3,58 +3,24 @@
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { exportScheduleExcelAction } from "@/app/(app)/schedule/export-actions";
+import { ScheduleImageReady, useScheduleImage } from "@/components/use-schedule-image";
+import type { ScheduleImageKind } from "@/lib/schedule-image";
 
-// Visible export row on the schedule editor itself. The print and image
-// flows open the dedicated print page in a new tab (with ?auto=X) which
-// renders cleanly then auto-triggers the action.
+// Visible export row on the schedule editor itself. Everything downloads from
+// this page, without opening another tab.
 export function ScheduleExportRow({ weekId }: { weekId: string }) {
-  const [downloading, setDownloading] = useState<"pdf" | "png" | "xlsx" | null>(null);
+  const [downloading, setDownloading] = useState<"pdf" | "xlsx" | null>(null);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const { exporting, ready, exportImage } = useScheduleImage(weekId);
 
-  function openPrint(auto: "png") {
+  async function downloadImage(kind: ScheduleImageKind) {
     setError(null);
-    window.open(`/schedule/${weekId}/print?auto=${auto}`, "_blank", "noopener,noreferrer");
-  }
-
-  function openWaProfile() {
-    window.open(`/schedule/${weekId}/print/whatsapp?auto=wa-profile`, "_blank", "noopener,noreferrer");
-  }
-
-  async function downloadFallbackImage() {
-    console.log("[schedule-pdf-export] client fallback=html-to-image-png start", {
-      weekId,
-    });
-    const node = document.getElementById("schedule-area");
-    if (!node) {
-      const fallbackUrl = `/schedule/${weekId}/print?auto=png&fallback=pdf`;
-      console.log("[schedule-pdf-export] client fallback=print-page-png", {
-        fallbackUrl,
-        weekId,
-      });
-      window.location.assign(fallbackUrl);
-      return;
+    try {
+      await exportImage(kind);
+    } catch (err) {
+      setError((err as Error).message);
     }
-
-    const { toPng } = await import("html-to-image");
-    const dataUrl = await toPng(node, {
-      pixelRatio: 3,
-      backgroundColor: "#ffffff",
-      width: node.scrollWidth,
-      height: node.scrollHeight,
-      cacheBust: true,
-      filter: (el) => {
-        if (!(el instanceof HTMLElement)) return true;
-        return el.dataset.noExport !== "true";
-      },
-    });
-    const a = document.createElement("a");
-    a.download = `schedule-${weekId}.png`;
-    a.href = dataUrl;
-    a.click();
-    console.log("[schedule-pdf-export] client fallback=html-to-image-png done", {
-      weekId,
-    });
   }
 
   async function downloadPdf() {
@@ -87,19 +53,9 @@ export function ScheduleExportRow({ weekId }: { weekId: string }) {
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      console.warn(
-        "[schedule-pdf-export] client fallback=html-to-image-png",
-        err,
-      );
-      try {
-        await downloadFallbackImage();
-      } catch (fallbackErr) {
-        console.warn(
-          "[schedule-pdf-export] client fallback=html-to-image-png failed",
-          fallbackErr,
-        );
-        setError((fallbackErr as Error).message);
-      }
+      console.warn("[schedule-pdf-export] client fallback=image", err);
+      // Server PDF unavailable: give the user the image instead.
+      await downloadImage("regular");
     } finally {
       setDownloading(null);
     }
@@ -149,21 +105,23 @@ export function ScheduleExportRow({ weekId }: { weekId: string }) {
           <span>{downloading === "pdf" ? "מייצא..." : "PDF"}</span>
         </Button>
         <Button
-          onClick={() => openPrint("png")}
+          onClick={() => downloadImage("regular")}
           variant="secondary"
           className="justify-start"
+          disabled={exporting !== null}
         >
           <span className="text-base">🖼</span>
-          <span>תמונה רגילה</span>
+          <span>{exporting === "regular" ? "מייצא..." : "תמונה רגילה"}</span>
         </Button>
         <Button
-          onClick={openWaProfile}
+          onClick={() => downloadImage("whatsapp")}
           variant="secondary"
           className="justify-start"
-          title="פותח עמוד ייצוא מיוחד עם פונט גדול לפרופיל קבוצת WhatsApp"
+          disabled={exporting !== null}
+          title="תמונה עם שוליים לבנים, מותאמת לחיתוך העגול של WhatsApp"
         >
           <span className="text-base">📸</span>
-          <span>פרופיל WhatsApp</span>
+          <span>{exporting === "whatsapp" ? "מייצא..." : "פרופיל WhatsApp"}</span>
         </Button>
         <Button
           onClick={downloadExcel}
@@ -180,8 +138,12 @@ export function ScheduleExportRow({ weekId }: { weekId: string }) {
           {error}
         </div>
       )}
+      <div className="mt-2">
+        <ScheduleImageReady image={ready} />
+      </div>
       <p className="mt-2 text-[11px] text-brown-400">
-        &quot;פרופיל WhatsApp&quot; — תמונה מרובעת ברזולוציה גבוהה, מתאימה לתמונת קבוצה.
+        שתי התמונות מרובעות וברזולוציה גבוהה. &quot;תמונה רגילה&quot; ממלאת את כל
+        הריבוע, &quot;פרופיל WhatsApp&quot; עם שוליים לחיתוך העגול.
       </p>
     </div>
   );
